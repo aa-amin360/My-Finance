@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountType {
+  CASH
+  BANK
+  MOBILE_BANKING
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  BORROW
+  LEND
+  REPAY_DEBT
+  RECEIVE_PAYMENT
+  TRANSFER
+  ADJUSTMENT
+}
+
+enum ObligationType {
+  DEBT
+  RECEIVABLE
+}
+
+enum ObligationStatus {
+  OPEN
+  PARTIAL
+  SETTLED
+}
+
+model User {
+  id            String          @id @default(cuid())
+  name          String?
+  email         String          @unique
+  password      String?
+  image         String?
+
+  accounts      Account[]
+  categories    Category[]
+  transactions  Transaction[]
+  obligations   Obligation[]
+
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model Account {
+  id            String          @id @default(cuid())
+  userId        String
+
+  name          String
+  type          AccountType
+
+  user          User            @relation(fields: [userId], references: [id])
+
+  transactions  Transaction[]
+
+  createdAt     DateTime        @default(now())
+}
+
+model Category {
+  id            String          @id @default(cuid())
+  userId        String
+
+  name          String
+  type          CategoryType
+
+  user          User            @relation(fields: [userId], references: [id])
+
+  transactions  Transaction[]
+
+  createdAt     DateTime        @default(now())
+}
+
+model Transaction {
+  id              String            @id @default(cuid())
+
+  userId          String
+  accountId       String?
+  categoryId      String?
+
+  type            TransactionType
+
+  title           String
+
+  amount          Decimal           @db.Decimal(14, 2)
+
+  note            String?
+  relatedPerson   String?
+
+  parentId        String?
+
+  editableUntil   DateTime
+  occurredAt      DateTime
+
+  user            User              @relation(fields: [userId], references: [id])
+
+  account         Account?          @relation(fields: [accountId], references: [id])
+
+  category        Category?         @relation(fields: [categoryId], references: [id])
+
+  parent          Transaction?      @relation("TransactionTree", fields: [parentId], references: [id])
+
+  children        Transaction[]     @relation("TransactionTree")
+
+  obligation      Obligation?
+  settlements     Settlement[]
+
+  createdAt       DateTime          @default(now())
+
+  @@index([userId])
+  @@index([type])
+  @@index([occurredAt])
+}
+
+model Obligation {
+  id                String              @id @default(cuid())
+
+  userId            String
+
+  transactionId     String              @unique
+
+  personName        String
+
+  type              ObligationType
+
+  originalAmount    Decimal             @db.Decimal(14, 2)
+
+  settledAmount     Decimal             @default(0) @db.Decimal(14, 2)
+
+  remainingAmount   Decimal             @db.Decimal(14, 2)
+
+  status            ObligationStatus
+
+  transaction       Transaction         @relation(fields: [transactionId], references: [id])
+
+  user              User                @relation(fields: [userId], references: [id])
+
+  settlements       Settlement[]
+
+  createdAt         DateTime            @default(now())
+}
+
+model Settlement {
+  id                String              @id @default(cuid())
+
+  obligationId      String
+
+  transactionId     String
+
+  amount            Decimal             @db.Decimal(14, 2)
+
+  obligation        Obligation          @relation(fields: [obligationId], references: [id])
+
+  transaction       Transaction         @relation(fields: [transactionId], references: [id])
+
+  createdAt         DateTime            @default(now())
+}
